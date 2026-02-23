@@ -168,11 +168,14 @@ try
     app.UseResponseCompression();
 
     // Scalar API documentation
+    app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
-        options.WithTitle("NoundryAPIStarter API");
+        options
+            .WithTitle("NoundryAPIStarter API")
+            .WithTheme(ScalarTheme.Saturn)
+            .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
     });
-    app.MapOpenApi();
 
     // API key middleware
     app.UseMiddleware<ApiKeyMiddleware>();
