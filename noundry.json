@@ -1,0 +1,23 @@
+{
+  "$schema": "https://noundry.com/schemas/noundry.json",
+  "name": "NoundryAPIStarter",
+  "version": "1.0.0",
+  "description": "Production-Ready API Starter Template with Noundry Tooling",
+  "framework": "net10.0",
+  "type": "api",
+  "database": {
+    "provider": "postgres",
+    "autoMigrate": true
+  },
+  "features": [
+    "tuxedo",
+    "bowtie",
+    "authnz",
+    "sanquhar"
+  ],
+  "deployment": {
+    "domain": "api.example.com",
+    "port": 5000,
+    "ssl": true
+  }
+}

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Noundry.Tuxedo" Version="0.*" />
+    <PackageReference Include="Noundry.Tuxedo.Bowtie" Version="0.*" />
+    <PackageReference Include="Noundry.Tuxedo.Exceptions" Version="0.*" />
+    <PackageReference Include="Noundry.Guardian" Version="1.*" />
+    <PackageReference Include="Noundry.Assertive" Version="1.*" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.*" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.*" />
+  </ItemGroup>
+
+</Project>

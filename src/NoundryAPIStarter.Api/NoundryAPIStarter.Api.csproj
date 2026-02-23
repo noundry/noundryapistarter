@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\NoundryAPIStarter.Core\NoundryAPIStarter.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Noundry.Tuxedo" Version="0.*" />
+    <PackageReference Include="Noundry.Tuxedo.Bowtie" Version="0.*" />
+    <PackageReference Include="Noundry.Tuxedo.Exceptions" Version="0.*" />
+    <PackageReference Include="Noundry.Guardian" Version="1.*" />
+    <PackageReference Include="Noundry.Authnz" Version="1.*" />
+    <PackageReference Include="Noundry.Sanquhar" Version="1.*" />
+    <PackageReference Include="Noundry.RazorHelpers" Version="1.*" />
+    <PackageReference Include="Npgsql" Version="9.*" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.*" />
+    <PackageReference Include="Scalar.AspNetCore" Version="2.*" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.*" />
+    <PackageReference Include="Asp.Versioning.Http" Version="8.*" />
+    <PackageReference Include="Serilog.AspNetCore" Version="9.*" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.*" />
+  </ItemGroup>
+
+</Project>
