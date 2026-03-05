@@ -1,8 +1,6 @@
-using System.Data;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
-using Npgsql;
 using RazorHelpers;
 using Scalar.AspNetCore;
 using Noundry.Tuxedo.Bowtie.Core;
@@ -12,6 +10,7 @@ using NoundryAPIStarter.Core.Interfaces;
 using NoundryAPIStarter.Core.Models;
 using NoundryAPIStarter.Core.Services;
 using Serilog;
+using TuxedoDI = Noundry.Tuxedo.DependencyInjection.ServiceCollectionExtensions;
 using BowtieDI = Noundry.Tuxedo.Bowtie.Extensions.ServiceCollectionExtensions;
 
 // Bootstrap Serilog for startup logging
@@ -37,9 +36,7 @@ try
         ?? Environment.GetEnvironmentVariable("DATABASE_CONNECTION_STRING")
         ?? throw new InvalidOperationException("No database connection string found. Set ConnectionStrings:DefaultConnection, DATABASE_URL, or DATABASE_CONNECTION_STRING.");
 
-    var dataSource = NpgsqlDataSource.Create(connectionString);
-    builder.Services.AddSingleton(dataSource);
-    builder.Services.AddScoped<IDbConnection>(_ => dataSource.OpenConnection());
+    TuxedoDI.AddTuxedoPostgres(builder.Services, connectionString);
 
     // Bowtie migrations
     BowtieDI.AddBowtie(builder.Services);

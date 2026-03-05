@@ -1,6 +1,6 @@
 # NoundryAPIStarter Architecture
 
-This document describes the technical architecture and design decisions in NoundryAPIStarter.
+Technical architecture and design decisions.
 
 ---
 
@@ -10,7 +10,7 @@ NoundryAPIStarter is a production-ready ASP.NET Core Web API template built with
 
 - **.NET 10.0** with Minimal APIs
 - **PostgreSQL** database with Tuxedo ORM
-- **JWT Authentication** with refresh token rotation
+- **API Key Authentication** via middleware
 - **Scalar** for API documentation
 
 ---
@@ -19,15 +19,19 @@ NoundryAPIStarter is a production-ready ASP.NET Core Web API template built with
 
 ```
 NoundryAPIStarter/
-├── src/NoundryAPIStarter.Api/      # Main API project
-│   ├── Configuration/               # Settings classes
-│   ├── DTOs/                        # Request/Response objects
-│   ├── Endpoints/                   # Minimal API handlers
-│   ├── Extensions/                  # DI extensions
-│   ├── Models/                      # Entity models
-│   ├── Services/                    # Business logic
-│   └── Program.cs                   # Entry point
-└── tests/NoundryAPIStarter.Tests/   # Unit tests
+├── src/
+│   ├── NoundryAPIStarter.Api/         # API project
+│   │   ├── Endpoints/                  # Minimal API handlers
+│   │   ├── Middleware/                 # API key middleware
+│   │   ├── EmailTemplates/            # Sanquhar Razor templates
+│   │   └── Program.cs                 # Entry point
+│   └── NoundryAPIStarter.Core/        # Business logic project
+│       ├── Models/                     # Entity models
+│       ├── DTOs/                       # Request/Response records
+│       ├── Interfaces/                 # Service contracts
+│       └── Services/                   # Service implementations
+├── Dockerfile                          # Multi-stage Docker build
+└── railway.json                        # Railway deployment config
 ```
 
 ---
@@ -36,99 +40,96 @@ NoundryAPIStarter/
 
 ### 1. Minimal API Pattern
 
-Instead of controllers, we use RouteBuilder groups:
+Endpoint groups using RouteBuilder:
 
 ```csharp
-// Program.cs
-app.MapGroup("/api/auth")
-    .WithTags("Authentication")
-    .MapAuthEndpoints();
+app.MapGroup("/api/v1/users")
+    .WithTags("Users")
+    .RequireRateLimiting("api")
+    .MapUserEndpoints();
+```
 
-// AuthEndpoints.cs
-public static RouteGroupBuilder MapAuthEndpoints(this RouteGroupBuilder group)
+Endpoints are defined as static methods in extension classes:
+
+```csharp
+public static RouteGroupBuilder MapUserEndpoints(this RouteGroupBuilder group)
 {
-    group.MapPost("/login", Login)
-        .WithName("Login")
-        .Produces<ApiResponse<LoginResponse>>(StatusCodes.Status200OK)
-        .AllowAnonymous();
-
-    // More endpoints...
+    group.MapGet("/", GetAll)
+        .WithName("GetUsers")
+        .Produces<PagedApiResponse<UserSummaryDto>>();
+    // ...
     return group;
 }
 ```
 
-**Benefits:**
-- Cleaner code organization
-- Better IntelliSense and discoverability
-- Native OpenAPI support
-- No controller inheritance overhead
+### 2. Two-Project Architecture
 
-### 2. Service Layer
+- **Api** - HTTP layer (endpoints, middleware, Program.cs)
+- **Core** - Business logic (models, services, interfaces, DTOs)
 
-All business logic resides in services:
-
+Services are registered via DI in Program.cs:
+```csharp
+builder.Services.AddScoped<IUserService, UserService>();
 ```
-IUserService → UserService
-IAuthService → AuthService
-IAuditService → AuditService
-```
-
-**Pattern:**
-- Interface-based for testability
-- Constructor injection with Guard validation
-- Async operations throughout
-- QueryBuilder for database access
 
 ### 3. Tuxedo ORM
 
-High-performance Dapper-based ORM with LINQ-like syntax:
+Dapper-based ORM with CRUD extensions:
 
 ```csharp
-var users = await new QueryBuilder<User>()
-    .SelectAll()
-    .Where(u => u.IsActive)
-    .And(u => u.Role == "Admin")
-    .OrderByDescending(u => u.CreatedAt)
-    .Skip(0).Take(10)
-    .ToListAsync(_connection);
+// Get by ID
+var user = await db.GetAsync<User>(id);
+
+// Query with SQL
+var users = await db.QueryAsync<User>(
+    "SELECT * FROM users WHERE is_active = true LIMIT @PageSize OFFSET @Offset",
+    new { PageSize = pageSize, Offset = offset });
+
+// Insert
+await db.InsertAsync(user);
+
+// Update
+await db.UpdateAsync(user);
 ```
 
-**Features:**
-- Type-safe query building
-- Automatic parameter binding
-- No SQL injection vulnerabilities
-- Snake_case to PascalCase mapping
+Database registration uses Tuxedo DI:
+```csharp
+TuxedoDI.AddTuxedoPostgres(builder.Services, connectionString);
+```
 
 ### 4. Bowtie Migrations
 
-Schema defined via attributes, auto-migrated on startup:
+Schema defined via model attributes, auto-migrated on startup:
 
 ```csharp
 [Table("users")]
+[TableOrder(1)]
 public class User
 {
     [ExplicitKey]
     [Column("id")]
+    [DefaultValue("gen_random_uuid()", IsRawSql = true)]
     public Guid Id { get; set; }
 
     [Column("email", MaxLength = 255)]
-    [Index("IX_Users_Email", IsUnique = true)]
+    [Index("ix_users_email", IsUnique = true)]
     public string Email { get; set; }
+
+    [Computed]
+    public string FullName => $"{FirstName} {LastName}".Trim();
 }
 ```
 
-### 5. JWT Authentication
+### 5. Guardian Validation
 
-Access tokens + refresh token rotation:
+Guard clauses in services for input validation:
 
-```
-Login → Access Token (15 min) + Refresh Token (7 days)
-    ↓
-Use Access Token for API calls
-    ↓
-When expired, use Refresh Token to get new pair
-    ↓
-Old Refresh Token is revoked (rotation)
+```csharp
+public async Task<User?> GetByIdAsync(Guid id)
+{
+    Guard.Against.DefaultStruct(id);
+    return await db.GetAsync<User>(id);
+}
 ```
 
 ---
@@ -140,22 +141,7 @@ HTTP Request
        │
        ▼
 ┌──────────────────┐
-│  Security Hdrs   │  X-Frame-Options, CSP, etc.
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│  CORS            │  Cross-origin policy
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│  Rate Limiting   │  100/200 req per minute
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│  JWT Auth        │  Bearer token validation
+│  Security Headers│  X-Frame-Options, HSTS, etc.
 └────────┬─────────┘
          │
          ▼
@@ -165,22 +151,32 @@ HTTP Request
          │
          ▼
 ┌──────────────────┐
-│  Route Matching  │  /api/users/{id}
+│  CORS            │  Cross-origin policy
 └────────┬─────────┘
          │
          ▼
 ┌──────────────────┐
-│  Endpoint        │  Handler method
+│  Rate Limiting   │  100 req/min per API key
 └────────┬─────────┘
          │
          ▼
 ┌──────────────────┐
-│  Service         │  Business logic
+│  API Key Auth    │  X-Api-Key header validation
 └────────┬─────────┘
          │
          ▼
 ┌──────────────────┐
-│  QueryBuilder    │  SQL generation
+│  Endpoint        │  Minimal API handler
+└────────┬─────────┘
+         │
+         ▼
+┌──────────────────┐
+│  Service         │  Business logic + Guardian
+└────────┬─────────┘
+         │
+         ▼
+┌──────────────────┐
+│  Tuxedo ORM      │  SQL via IDbConnection
 └────────┬─────────┘
          │
          ▼
@@ -193,27 +189,36 @@ HTTP Request
 
 ## Security
 
+### API Key Authentication
+
+Middleware-based (`ApiKeyMiddleware`):
+- Reads `X-Api-Key` header
+- Validates against `API_KEY` env var or `ApiKey` config
+- Exempt paths: `/`, `/health`, `/scalar/*`, `/openapi/*`
+- 401 if missing, 403 if invalid
+- If no key is configured, all requests pass through
+
 ### Rate Limiting
 
-| Policy | Limit | Use Case |
-|--------|-------|----------|
-| `auth` | 10/min | Login, Register |
-| `standard` | 100/min | Regular endpoints |
-| Global | 200/min | Per IP fallback |
+Token bucket per API key / IP:
 
-### Headers
+| Policy | Limit | Scope |
+|--------|-------|-------|
+| `api` | 100/min | Per API key or IP |
+
+### Security Headers
 
 All responses include:
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `X-XSS-Protection: 1; mode=block`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Content-Security-Policy: default-src 'self'`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `Strict-Transport-Security` (non-localhost only)
 
 ### Password Security
 
-- BCrypt hashing with salt
-- Minimum 8 characters enforced
+- BCrypt hashing via BCrypt.Net-Next
 - Stored as hash only (never plain text)
 
 ---
@@ -225,17 +230,11 @@ All responses include:
 | Table | Description |
 |-------|-------------|
 | `users` | User accounts |
-| `refresh_tokens` | JWT refresh tokens |
-| `audit_logs` | Action audit trail |
 
 ### Indexes
 
 Created automatically from `[Index]` attributes:
-- `IX_Users_Email` (unique)
-- `IX_RefreshTokens_Token` (unique)
-- `IX_RefreshTokens_UserId`
-- `IX_AuditLogs_Action`
-- `IX_AuditLogs_CreatedAt`
+- `ix_users_email` (unique)
 
 ---
 
@@ -245,17 +244,16 @@ Created automatically from `[Index]` attributes:
 
 1. `appsettings.json` - Base configuration
 2. `appsettings.{Environment}.json` - Environment overrides
-3. `.env` file - Local secrets (DotEnvX)
-4. Environment variables - Production secrets
+3. Environment variables - Production secrets
 
 ### Key Settings
 
 | Setting | Description |
 |---------|-------------|
-| `ConnectionStrings:DefaultConnection` | Database |
-| `Jwt:Secret` | Token signing key |
-| `Jwt:AccessTokenExpirationMinutes` | Token lifetime |
-| `Cors:AllowedOrigins` | Allowed origins |
+| `ConnectionStrings:DefaultConnection` | Database connection |
+| `ApiKey` | API key for authentication |
+| `Cors:AllowedOrigins` | Allowed CORS origins |
+| `Sanquhar:*` | Email configuration |
 
 ---
 
@@ -263,62 +261,9 @@ Created automatically from `[Index]` attributes:
 
 ### Adding a New Feature
 
-1. Create entity in `Models/`
-2. Create DTOs in `DTOs/`
-3. Create service interface and implementation in `Services/`
-4. Create endpoints in `Endpoints/`
-5. Register in `Program.cs`
-
-### Adding Middleware
-
-Add before `app.Run()` in `Program.cs`:
-
-```csharp
-app.Use(async (context, next) =>
-{
-    // Custom logic
-    await next();
-});
-```
-
-### Adding Health Checks
-
-```csharp
-builder.Services.AddHealthChecks()
-    .AddNpgSql(connectionString)
-    .AddCheck<CustomHealthCheck>("custom");
-```
-
----
-
-## Testing
-
-### Unit Tests
-
-- NUnit framework
-- Noundry.Assertive for fluent assertions
-- Moq for mocking
-
-### Coverage
-
-```bash
-dotnet test --collect:"XPlat Code Coverage"
-```
-
----
-
-## Deployment
-
-### Environment Variables Required
-
-| Variable | Description |
-|----------|-------------|
-| `DATABASE_CONNECTION_STRING` | PostgreSQL connection |
-| `JWT_SECRET` | Token signing key (32+ chars) |
-| `ASPNETCORE_ENVIRONMENT` | `Production` |
-
-### Health Endpoints
-
-- `/api/health` - Full health check
-- `/api/health/ready` - Kubernetes readiness
-- `/api/health/live` - Kubernetes liveness
+1. Create entity in `Core/Models/` with Bowtie attributes
+2. Create DTOs in `Core/DTOs/`
+3. Create service interface in `Core/Interfaces/`
+4. Create service implementation in `Core/Services/`
+5. Create endpoints in `Api/Endpoints/`
+6. Register in `Program.cs`

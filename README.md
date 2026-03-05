@@ -1,149 +1,147 @@
 # NoundryAPIStarter
 
-A production-ready ASP.NET Core Web API starter template with Noundry tooling. Built with .NET 10.0, minimal APIs, JWT authentication, PostgreSQL, and comprehensive API documentation via Scalar.
+A production-ready ASP.NET Core minimal API starter template built with .NET 10.0, PostgreSQL, and the Noundry tooling suite.
 
 ## Features
 
-- **JWT Authentication** - Access tokens with refresh token rotation
-- **PostgreSQL Database** - Tuxedo ORM with Bowtie migrations
-- **Minimal API Pattern** - Modern .NET 10.0 RouteBuilder endpoints
-- **Scalar API Docs** - Beautiful, interactive API documentation
-- **Rate Limiting** - Per-endpoint and global rate limits
-- **Audit Logging** - Track user actions and system events
-- **Role-Based Access** - Admin, Manager, User roles out of the box
-- **Health Checks** - Kubernetes-ready liveness and readiness probes
+- **API Key Authentication** - Simple middleware-based API key protection
+- **PostgreSQL Database** - Tuxedo ORM with Bowtie schema migrations
+- **Minimal API Pattern** - Modern .NET 10.0 endpoint routing
+- **Scalar API Docs** - Interactive API documentation (Saturn theme)
+- **Rate Limiting** - Token bucket rate limiting per API key / IP
+- **Security Headers** - HSTS, X-Content-Type-Options, X-Frame-Options, CSP
+- **Health Checks** - `/health` endpoint for orchestrator probes
+- **Structured Logging** - Serilog with console sink
+- **Response Compression** - Gzip/Brotli for HTTPS responses
+- **CORS** - Configurable cross-origin policy
 
-## Quick Start (5 Minutes)
+## Quick Start
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/noundry/NoundryAPIStarter.git
-cd NoundryAPIStarter
+git clone https://github.com/noundry/noundryapistarter.git
+cd noundryapistarter
 
 # 2. Start PostgreSQL (Docker)
 docker run -d \
   --name noundryapi-db \
-  -e POSTGRES_DB=noundryapistarter \
+  -e POSTGRES_DB=noundrystarter \
   -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=postgres123 \
+  -e POSTGRES_PASSWORD=postgres \
   -p 5432:5432 \
   postgres:16
 
-# 3. Configure environment
+# 3. Run the application
 cd src/NoundryAPIStarter.Api
-cp .env.example .env
-# Edit .env with your database connection and JWT secret
-
-# 4. Run the application
 dotnet run
 
-# 5. Open API documentation
-# Navigate to: https://localhost:5001/scalar/v1
+# 4. Open API documentation
+# Navigate to: http://localhost:5000/scalar/v1
 ```
 
-## Included Noundry Packages
+The default `appsettings.Development.json` connects to `localhost:5432` with `postgres/postgres` credentials.
 
-| Package | Version | Description |
-|---------|---------|-------------|
-| Noundry.Guardian | 1.0.0 | Guard clauses and input validation |
-| Noundry.DotEnvX | 1.0.0 | Environment configuration with encryption |
-| Noundry.Sod | 2.0.0 | Core utilities |
-| Noundry.Tuxedo | 0.6.0 | High-performance Dapper-based ORM |
-| Noundry.Tuxedo.Bowtie | 0.2.4 | Database schema synchronization |
-| Noundry.Tuxedo.Cufflink | 0.1.0 | Fake data generation for seeding |
-| Noundry.Authnz | 1.1.0 | OAuth 2.0 authentication |
-| Noundry.Sanquhar | 1.0.0 | Email with Razor templates |
+## Noundry Packages
 
-## Demo Accounts
+All packages are available on [nuget.org](https://www.nuget.org/profiles/Noundry):
 
-After seeding, these accounts are available:
-
-| Email | Password | Role |
-|-------|----------|------|
-| admin@noundry.app | Admin123! | Admin |
-| user@noundry.app | User123! | User |
-| manager@noundry.app | Manager123! | Manager |
+| Package | Description |
+|---------|-------------|
+| [Noundry.Tuxedo](https://www.nuget.org/packages/Noundry.Tuxedo) | High-performance Dapper-based ORM |
+| [Noundry.Tuxedo.Bowtie](https://www.nuget.org/packages/Noundry.Tuxedo.Bowtie) | Code-first database schema migrations |
+| [Noundry.Tuxedo.Exceptions](https://www.nuget.org/packages/Noundry.Tuxedo.Exceptions) | Typed database exception translation |
+| [Noundry.Guardian](https://www.nuget.org/packages/Noundry.Guardian) | Guard clauses and input validation |
+| [Noundry.Assertive](https://www.nuget.org/packages/Noundry.Assertive) | Fluent assertion library |
+| [Noundry.Authnz](https://www.nuget.org/packages/Noundry.Authnz) | OAuth 2.0 authentication (ready to enable) |
+| [Noundry.Sanquhar](https://www.nuget.org/packages/Noundry.Sanquhar) | Email with Razor templates (ready to enable) |
+| [Noundry.RazorHelpers](https://www.nuget.org/packages/Noundry.RazorHelpers) | Server-side HTML rendering utilities |
 
 ## API Endpoints
 
-### Authentication (`/api/auth`)
+### Users (`/api/v1/users`)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/login` | Authenticate and get tokens |
-| POST | `/api/auth/register` | Register new user |
-| POST | `/api/auth/refresh` | Refresh access token |
-| POST | `/api/auth/logout` | Logout and revoke token |
-| GET | `/api/auth/me` | Get current user info |
+| GET | `/api/v1/users` | List users (paginated) |
+| GET | `/api/v1/users/{id}` | Get user by ID |
+| POST | `/api/v1/users` | Create user |
+| PUT | `/api/v1/users/{id}` | Update user |
+| DELETE | `/api/v1/users/{id}` | Soft-delete user |
 
-### Users (`/api/users`)
-
-| Method | Endpoint | Description | Auth |
-|--------|----------|-------------|------|
-| GET | `/api/users` | List users (paginated) | Admin |
-| GET | `/api/users/{id}` | Get user by ID | User/Admin |
-| POST | `/api/users` | Create user | Admin |
-| PUT | `/api/users/{id}` | Update user | User/Admin |
-| DELETE | `/api/users/{id}` | Delete user | Admin |
-| PUT | `/api/users/{id}/password` | Change password | User |
-
-### Health (`/api/health`)
+### Infrastructure
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/health` | Full health check |
-| GET | `/api/health/ready` | Readiness probe |
-| GET | `/api/health/live` | Liveness probe |
+| GET | `/health` | Health check |
+| GET | `/scalar/v1` | API documentation |
+| GET | `/` | Redirects to Scalar docs |
+
+All `/api/*` endpoints require an `X-Api-Key` header when `API_KEY` environment variable or `ApiKey` config is set.
 
 ## Project Structure
 
 ```
 NoundryAPIStarter/
-├── src/NoundryAPIStarter.Api/
-│   ├── Configuration/       # Settings classes (JwtSettings)
-│   ├── DTOs/               # Request/Response objects
-│   │   ├── Auth/           # Authentication DTOs
-│   │   └── User/           # User DTOs
-│   ├── Endpoints/          # Minimal API endpoint handlers
-│   ├── Extensions/         # Service collection extensions
-│   ├── Models/             # Entity models with Bowtie attributes
-│   ├── Services/           # Business logic (interface + implementation)
-│   ├── Program.cs          # Application entry point
-│   ├── appsettings.json    # Configuration
-│   └── .env.example        # Environment template
-├── tests/NoundryAPIStarter.Tests/
-│   └── Services/           # Unit tests
-├── docs/                   # Documentation
-├── noundry.json           # Noundry Engine configuration
+├── src/
+│   ├── NoundryAPIStarter.Api/
+│   │   ├── Endpoints/           # Minimal API endpoint handlers
+│   │   ├── Middleware/          # API key authentication middleware
+│   │   ├── EmailTemplates/      # Sanquhar Razor email templates
+│   │   ├── Program.cs           # Application entry point
+│   │   ├── appsettings.json     # Production configuration
+│   │   └── appsettings.Development.json
+│   └── NoundryAPIStarter.Core/
+│       ├── Models/              # Entity models with Bowtie attributes
+│       ├── DTOs/                # Request/Response records
+│       ├── Interfaces/          # Service contracts
+│       └── Services/            # Business logic
+├── docs/                        # Documentation
+├── Dockerfile                   # Multi-stage Docker build
+├── railway.json                 # Railway deployment config
 └── README.md
 ```
 
-## Documentation
+## Configuration
 
-- [Getting Started](docs/GETTING-STARTED.md) - Detailed setup and first steps
-- [ND CLI Commands](docs/ND-CLI-COMMANDS.md) - Using the Noundry CLI
-- [Architecture](docs/ARCHITECTURE.md) - System design and patterns
-- [Adding Features](docs/ADDING-FEATURES.md) - How to extend the API
-- [Deployment](docs/DEPLOYMENT.md) - Production deployment guide
+### Environment Variables
 
-## Running Tests
+| Variable | Description | Required |
+|----------|-------------|----------|
+| `DATABASE_CONNECTION_STRING` | PostgreSQL connection string | Yes (or `DATABASE_URL` or `ConnectionStrings:DefaultConnection`) |
+| `API_KEY` | API key for endpoint authentication | No (unauthenticated if unset) |
+| `FORCE_MIGRATIONS` | Force Bowtie migrations in production | No |
 
-```bash
-cd tests/NoundryAPIStarter.Tests
-dotnet test
+### Enabling Optional Features
+
+**Email (Sanquhar)** - Uncomment in `Program.cs`:
+```csharp
+builder.Services.AddSanquhar(builder.Configuration);
 ```
 
-## Tech Stack
+**OAuth (Authnz)** - Uncomment in `Program.cs`:
+```csharp
+builder.Services.AddNoundryOAuth(builder.Configuration);
+```
 
-- **.NET 10.0** - Latest .NET SDK
-- **ASP.NET Core** - Minimal APIs
-- **PostgreSQL** - Database
-- **Noundry.Tuxedo** - ORM (Dapper-based)
-- **Noundry.Bowtie** - Migrations
-- **JWT Bearer** - Authentication
-- **Scalar** - API documentation
-- **Serilog** - Logging
-- **NUnit** - Testing
+## Deployment
+
+### Docker
+
+```bash
+docker build -t noundryapistarter .
+docker run -p 8080:8080 \
+  -e DATABASE_CONNECTION_STRING="Host=db;Port=5432;Database=noundrystarter;Username=postgres;Password=secret" \
+  -e API_KEY="your-api-key" \
+  noundryapistarter
+```
+
+### Railway
+
+The project includes `railway.json` with health check configuration. Deploy with:
+
+```bash
+railway up
+```
 
 ## License
 

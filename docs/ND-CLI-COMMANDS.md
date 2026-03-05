@@ -404,9 +404,9 @@ export PATH="$PATH:$HOME/.dotnet/tools"
 
 ### Package Restore Fails
 
-Check your `nuget.config` includes the Noundry source:
+Noundry packages are on nuget.org. Ensure your `nuget.config` includes:
 ```xml
-<add key="NoundryLocal" value="C:\work\noundry\packages\nuget" />
+<add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
 ```
 
 ### Migration Errors
